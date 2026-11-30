@@ -196,7 +196,13 @@ export default function TunePage({ source, id }: { source: 'session' | 'exercise
               {data.title}
             </h1>
             <p className="page-sub">
-              {[data.subtitle, data.autoOctave && keyLabel && `notiert in ${keyLabel}`].filter(Boolean).join(' · ')}
+              {data.subtitle}
+              {data.autoOctave && keyLabel && (
+                <>
+                  {' · '}
+                  <span style={{ whiteSpace: 'nowrap' }}>notiert in {keyLabel}</span>
+                </>
+              )}
             </p>
             {data.description && <p className="prose" style={{ margin: '10px 0 0', maxWidth: 680 }}>{data.description}</p>}
           </header>
