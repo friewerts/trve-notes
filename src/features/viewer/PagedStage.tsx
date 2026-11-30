@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import type { CropBox, Piece } from '../../lib/db'
 import { touchPiece } from '../../lib/db'
 import { detectCrop, openSheetDoc, type SheetDoc } from '../../lib/sheetdoc'
@@ -60,7 +60,7 @@ interface Props {
   onTurn: () => void
 }
 
-export function PagedStage(props: Props) {
+function PagedStageImpl(props: Props) {
   const { piece, settings, chromeVisible } = props
   // Latest callbacks without re-creating handlers on every render.
   const cb = useRef(props)
@@ -714,6 +714,9 @@ export function PagedStage(props: Props) {
     </>
   )
 }
+
+/** Memoised: the viewer re-renders on every metronome beat. */
+export const PagedStage = memo(PagedStageImpl)
 
 /* -------------------------------------------------------------------------- */
 

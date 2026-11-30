@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { memo, useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import type { TuneObject } from 'abcjs'
 import { Minus, Pause, Play, Plus } from 'lucide-react'
 import type { Piece } from '../../lib/db'
@@ -17,7 +17,7 @@ interface Props {
 }
 
 /** Viewer for pieces stored as ABC notation (folk tunes, generated exercises). */
-export function AbcStage({ piece, settings, apiRef, onBoundary, onTapCenter, onTurn }: Props) {
+function AbcStageImpl({ piece, settings, apiRef, onBoundary, onTapCenter, onTurn }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1.15)
   const [tune, setTune] = useState<TuneObject | null>(null)
@@ -103,3 +103,6 @@ export function AbcStage({ piece, settings, apiRef, onBoundary, onTapCenter, onT
     </>
   )
 }
+
+/** Memoised: the viewer re-renders on every metronome beat. */
+export const AbcStage = memo(AbcStageImpl)

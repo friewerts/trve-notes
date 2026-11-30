@@ -249,7 +249,8 @@ function Viewer({
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       const target = e.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
-      if (document.querySelector('dialog[open]')) return
+      // Dialogs and menus handle their own keys (Escape must not also close the viewer).
+      if (document.querySelector('dialog[open], .menu')) return
       if (e.key === 'Escape') {
         e.preventDefault()
         if (showZones) closeZones()
