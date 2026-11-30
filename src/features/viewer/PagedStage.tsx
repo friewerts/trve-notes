@@ -44,6 +44,8 @@ interface Zoom {
 }
 
 const NO_ZOOM: Zoom = { s: 1, x: 0, y: 0 }
+/** Window for a double tap; a single tap in the center waits this long. */
+const DOUBLE_TAP_MS = 280
 const PAD = 8
 const GAP = 10
 
@@ -58,6 +60,8 @@ interface Props {
   onBoundary: (dir: 'next' | 'prev') => boolean
   onTapCenter: () => void
   onTurn: () => void
+  /** The player is using the bottom bar: keep the toolbars visible. */
+  onChromeInteract?: () => void
 }
 
 function PagedStageImpl(props: Props) {
@@ -204,7 +208,7 @@ function PagedStageImpl(props: Props) {
       }
       if (s.half) {
         setHalf(false)
-        setPage(s.page + 1)
+        setPage(Math.min(s.count - 1, s.page + 1))
         cb.current.onTurn()
         return
       }
@@ -225,7 +229,7 @@ function PagedStageImpl(props: Props) {
     const s = state.current
     if (s.mode === 'scroll') return scrollByPage(-1)
     unzoom()
-    if (s.half) {
+    if (s.halfMode && s.half) {
       setHalf(false)
       cb.current.onTurn()
       return
@@ -268,6 +272,17 @@ function PagedStageImpl(props: Props) {
   useEffect(() => {
     cb.current.onPageChange(page, count, mode)
   }, [page, count, mode])
+
+  // A half-turned page only exists in single-page mode with half turns enabled.
+  useEffect(() => {
+    if (!halfMode) setHalf(false)
+  }, [halfMode])
+
+  // Two-page spreads that turn a full spread always start on pages 1–2, 3–4, …
+  // (also when jumping to the last page or arriving from the next setlist piece).
+  useEffect(() => {
+    if (mode === 'double' && step === 2 && page % 2 === 1) setPage(page - 1)
+  }, [mode, step, page])
 
   // Higher resolution while zoomed in (debounced, avoids re-rendering mid-gesture).
   useEffect(() => {
@@ -378,6 +393,15 @@ function PagedStageImpl(props: Props) {
     return list
   }, [visibleSlots, overlaySlot, prefetchSlots, scrollSlots])
 
+  // Crop jobs read their priority from here, so jobs for pages the player has
+  // already flipped past fall behind the pages that are needed now.
+  const wantedPriority = useRef(new Map<number, number>())
+  useEffect(() => {
+    const m = new Map<number, number>()
+    for (const w of wanted) m.set(w.index, Math.min(w.priority, m.get(w.index) ?? Infinity))
+    wantedPriority.current = m
+  }, [wanted])
+
   const cropControllers = useRef<AbortController[]>([])
   useEffect(
     () => () => {
@@ -390,13 +414,13 @@ function PagedStageImpl(props: Props) {
 
   useEffect(() => {
     if (!doc || !settings.autoCrop) return
-    for (const { index, priority } of wanted) {
+    for (const { index } of wanted) {
       if (crops.has(index) || cropJobs.current.has(index)) continue
       cropJobs.current.add(index)
       const controller = new AbortController()
       cropControllers.current.push(controller)
       renderQueue.add({
-        priority: () => priority,
+        priority: () => wantedPriority.current.get(index) ?? 100,
         signal: controller.signal,
         run: async () => {
           let box: CropBox | null = null
@@ -428,10 +452,14 @@ function PagedStageImpl(props: Props) {
     let alive = true
     const indices = [...new Set(wanted.map((w) => w.index))]
     const before = indices.map((i) => doc.pageSize(i))
-    void Promise.all(indices.map((i) => doc.loadPageSize(i))).then((after) => {
-      const changed = after.some((a, k) => Math.abs(a.w - before[k].w) > 0.5 || Math.abs(a.h - before[k].h) > 0.5)
-      if (alive && changed) setSizeTick((t) => t + 1)
-    })
+    Promise.all(indices.map((i) => doc.loadPageSize(i)))
+      .then((after) => {
+        const changed = after.some((a, k) => Math.abs(a.w - before[k].w) > 0.5 || Math.abs(a.h - before[k].h) > 0.5)
+        if (alive && changed) setSizeTick((t) => t + 1)
+      })
+      .catch(() => {
+        /* document closed while loading */
+      })
     return () => {
       alive = false
     }
@@ -446,11 +474,16 @@ function PagedStageImpl(props: Props) {
     t: number
     moved: boolean
     zoom: Zoom
+    /** The finger left over after a pinch: it may pan, but never taps or swipes. */
+    afterPinch?: boolean
     dist?: number
     mid?: { x: number; y: number }
   } | null>(null)
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null)
   const centerTimer = useRef<number | null>(null)
+  /** Latest zoom set by a gesture (state updates may not have rendered yet). */
+  const liveZoom = useRef<Zoom>(NO_ZOOM)
+  liveZoom.current = zoom
 
   const clampZoom = useCallback(
     (z: Zoom): Zoom => {
@@ -489,7 +522,7 @@ function PagedStageImpl(props: Props) {
       // Center: wait briefly for a double tap (zoom) before toggling the toolbar.
       const now = performance.now()
       const lt = lastTap.current
-      if (lt && now - lt.t < 320 && Math.hypot(lt.x - clientX, lt.y - clientY) < 40) {
+      if (lt && now - lt.t < DOUBLE_TAP_MS && Math.hypot(lt.x - clientX, lt.y - clientY) < 40) {
         lastTap.current = null
         if (centerTimer.current) window.clearTimeout(centerTimer.current)
         centerTimer.current = null
@@ -503,8 +536,9 @@ function PagedStageImpl(props: Props) {
       if (centerTimer.current) window.clearTimeout(centerTimer.current)
       centerTimer.current = window.setTimeout(() => {
         centerTimer.current = null
+        lastTap.current = null
         cb.current.onTapCenter()
-      }, 260)
+      }, DOUBLE_TAP_MS)
     },
     [settings.tapMode, prev, next, zoomAt, stageRef],
   )
@@ -544,14 +578,30 @@ function PagedStageImpl(props: Props) {
       const s = Math.min(4, Math.max(1, g.zoom.s * (dist / g.dist)))
       const cx = (g.mid.x - g.zoom.x) / g.zoom.s
       const cy = (g.mid.y - g.zoom.y) / g.zoom.s
-      setZoom(clampZoom({ s, x: mid.x - cx * s, y: mid.y - cy * s }))
+      const z = clampZoom({ s, x: mid.x - cx * s, y: mid.y - cy * s })
+      liveZoom.current = z
+      setZoom(z)
       return
     }
+    if (g.kind === 'pinch') return
     const dx = e.clientX - g.x
     const dy = e.clientY - g.y
     if (!g.moved && Math.hypot(dx, dy) > 10) g.moved = true
     if (g.moved && g.zoom.s > 1.01 && mode !== 'scroll') {
-      setZoom(clampZoom({ s: g.zoom.s, x: g.zoom.x + dx, y: g.zoom.y + dy }))
+      const z = clampZoom({ s: g.zoom.s, x: g.zoom.x + dx, y: g.zoom.y + dy })
+      liveZoom.current = z
+      setZoom(z)
+    }
+  }
+
+  /** After a pinch: continue with the remaining finger, or settle the zoom. */
+  const endPinch = () => {
+    const rest = [...pointers.current.values()][0]
+    if (rest) {
+      gesture.current = { kind: 'touch', x: rest.x, y: rest.y, t: performance.now(), moved: true, zoom: liveZoom.current, afterPinch: true }
+    } else {
+      gesture.current = null
+      setZoom((z) => (z.s < 1.08 ? NO_ZOOM : z))
     }
   }
 
@@ -561,13 +611,14 @@ function PagedStageImpl(props: Props) {
     const g = gesture.current
     if (!g) return
     if (g.kind === 'pinch') {
-      if (pointers.current.size === 0) {
-        gesture.current = null
-        setZoom((z) => (z.s < 1.08 ? NO_ZOOM : z))
-      }
+      if (pointers.current.size < 2) endPinch()
       return
     }
     gesture.current = null
+    if (g.afterPinch) {
+      setZoom((z) => (z.s < 1.08 ? NO_ZOOM : z))
+      return
+    }
     const dt = performance.now() - g.t
     const dx = e.clientX - g.x
     const dy = e.clientY - g.y
@@ -583,7 +634,8 @@ function PagedStageImpl(props: Props) {
 
   const onPointerCancel = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId)
-    if (pointers.current.size === 0) gesture.current = null
+    if (gesture.current?.kind === 'pinch' && pointers.current.size < 2) endPinch()
+    else if (pointers.current.size === 0) gesture.current = null
   }
 
   // Wheel: ctrl/pinch-zoom on trackpads, otherwise turn pages (not in scroll mode).
@@ -712,7 +764,16 @@ function PagedStageImpl(props: Props) {
           </div>
         )}
       </div>
-      {doc && <PageStrip doc={doc} page={page} count={count} visible={chromeVisible} onSelect={goTo} />}
+      {doc && (
+        <PageStrip
+          doc={doc}
+          page={page}
+          count={count}
+          visible={chromeVisible}
+          onSelect={goTo}
+          onInteract={() => cb.current.onChromeInteract?.()}
+        />
+      )}
     </>
   )
 }
@@ -737,9 +798,6 @@ function StripThumb({ doc, index, current, onSelect }: { doc: SheetDoc; index: n
     io.observe(el)
     return () => io.disconnect()
   }, [])
-  useEffect(() => {
-    if (current) ref.current?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
-  }, [current])
   const size = doc.pageSize(index)
   const h = 70
   const w = Math.round((h * size.w) / size.h)
@@ -759,20 +817,56 @@ function StripThumb({ doc, index, current, onSelect }: { doc: SheetDoc; index: n
   )
 }
 
-function PageStrip({ doc, page, count, visible, onSelect }: { doc: SheetDoc; page: number; count: number; visible: boolean; onSelect: (i: number) => void }) {
+function PageStrip({
+  doc,
+  page,
+  count,
+  visible,
+  onSelect,
+  onInteract,
+}: {
+  doc: SheetDoc
+  page: number
+  count: number
+  visible: boolean
+  onSelect: (i: number) => void
+  onInteract: () => void
+}) {
   const [mounted, setMounted] = useState(visible)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const wasVisible = useRef(false)
   useEffect(() => {
     if (visible) setMounted(true)
   }, [visible])
+
+  // Keep the current page centered in the strip. Only the strip scrolls: scrollIntoView
+  // would also scroll the (clipped) viewer while the bar is slid out of view.
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!visible || !strip) {
+      wasVisible.current = false
+      return
+    }
+    const item = strip.children[page] as HTMLElement | undefined
+    if (item) {
+      const left = item.offsetLeft - strip.clientWidth / 2 + item.offsetWidth / 2
+      strip.scrollTo({ left: Math.max(0, left), behavior: wasVisible.current ? 'smooth' : 'auto' })
+    }
+    wasVisible.current = true
+  }, [page, visible, mounted])
+
   return (
     <div
       className="v-bottom"
-      onPointerDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation()
+        onInteract()
+      }}
       onPointerUp={(e) => e.stopPropagation()}
       style={{ touchAction: 'pan-x' }}
     >
       {mounted && count > 1 && (
-        <div className="strip" role="list" aria-label="Seitenübersicht">
+        <div ref={stripRef} className="strip" role="list" aria-label="Seitenübersicht" onScroll={onInteract}>
           {Array.from({ length: count }, (_, i) => (
             <StripThumb key={i} doc={doc} index={i} current={i === page} onSelect={onSelect} />
           ))}

@@ -33,6 +33,14 @@ const NEXT_KEYS = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'MediaTr
 const PREV_KEYS = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'MediaTrackPrevious']
 const PAPER_CYCLE: PaperMode[] = ['white', 'sepia', 'night']
 
+/** Fields where keys are typed. Buttons, switches and sliders don't count: a pedal must still turn pages. */
+function isTextEntry(el: HTMLElement | null): boolean {
+  if (!el) return false
+  if (el.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true
+  if (el instanceof HTMLInputElement) return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'].includes(el.type)
+  return false
+}
+
 export default function ViewerPage({ pieceId, query }: { pieceId: string; query: URLSearchParams }) {
   const piece = useLiveQuery(async () => (await db.pieces.get(pieceId)) ?? null, [pieceId])
   const setlistId = query.get('setlist')
@@ -242,13 +250,14 @@ function Viewer({
   }, [])
 
   const onPageChange = useCallback((page: number, count: number, mode: ResolvedMode) => setPageInfo({ page, count, mode }), [])
+  const onChromeInteract = useCallback(() => setChromeKick((k) => k + 1), [])
 
   // Keyboard & Bluetooth page turners.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (isTextEntry(target)) return
       // Dialogs and menus handle their own keys (Escape must not also close the viewer).
       if (document.querySelector('dialog[open], .menu')) return
       if (e.key === 'Escape') {
@@ -259,7 +268,6 @@ function Viewer({
         else exit()
         return
       }
-      if (target?.closest('.v-panel') && !['PageDown', 'PageUp'].includes(e.key)) return
       const s = getSettings()
       const isNext = NEXT_KEYS.includes(e.key) || s.extraNextKeys.includes(e.key)
       const isPrev = PREV_KEYS.includes(e.key) || s.extraPrevKeys.includes(e.key)
@@ -349,9 +357,18 @@ function Viewer({
           onBoundary={onBoundary}
           onTapCenter={onTapCenter}
           onTurn={onTurn}
+          onChromeInteract={onChromeInteract}
         />
       ) : (
-        <AbcStage piece={piece} settings={settings} apiRef={stage} onBoundary={onBoundary} onTapCenter={onTapCenter} onTurn={onTurn} />
+        <AbcStage
+          piece={piece}
+          settings={settings}
+          apiRef={stage}
+          onBoundary={onBoundary}
+          onTapCenter={onTapCenter}
+          onTurn={onTurn}
+          onChromeInteract={onChromeInteract}
+        />
       )}
 
       <header className="v-top" onPointerDown={() => setChromeKick((k) => k + 1)}>

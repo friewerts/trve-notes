@@ -14,10 +14,11 @@ interface Props {
   onBoundary: (dir: 'next' | 'prev') => boolean
   onTapCenter: () => void
   onTurn: () => void
+  onChromeInteract?: () => void
 }
 
 /** Viewer for pieces stored as ABC notation (folk tunes, generated exercises). */
-function AbcStageImpl({ piece, settings, apiRef, onBoundary, onTapCenter, onTurn }: Props) {
+function AbcStageImpl({ piece, settings, apiRef, onBoundary, onTapCenter, onTurn, onChromeInteract }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1.15)
   const [tune, setTune] = useState<TuneObject | null>(null)
@@ -83,7 +84,13 @@ function AbcStageImpl({ piece, settings, apiRef, onBoundary, onTapCenter, onTurn
       >
         <AbcSheet abc={piece.abc ?? ''} zoom={zoom} className="abc-sheet" onRendered={setTune} />
       </div>
-      <div className="v-bottom" onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className="v-bottom"
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          onChromeInteract?.()
+        }}
+      >
         <div className="v-bottom-row">
           <button type="button" className="btn btn-primary btn-sm" onClick={() => void togglePlay()} disabled={!tune}>
             {player.state === 'playing' ? <Pause /> : <Play />}

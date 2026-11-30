@@ -9,6 +9,8 @@
   background: var(--viewer-bg);
   color: var(--text);
   overflow: hidden;
+  /* clip (not just hide): the toolbars slide outside and must never scroll the viewer */
+  overflow: clip;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
