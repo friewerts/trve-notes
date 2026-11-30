@@ -92,7 +92,15 @@ tests/          Unit-Tests
 
 ## Veröffentlichen auf GitHub Pages
 
-Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` und veröffentlicht sie unter `https://<benutzer>.github.io/trve-notes/`. Einmalig in den Repository-Einstellungen unter **Settings → Pages → Source** „GitHub Actions“ auswählen. Für andere Hosts den Pfad per `BASE_PATH` setzen (Standard: `/`).
+Die App läuft unter **https://notes.fredie.io**. Der Workflow `.github/workflows/deploy.yml` testet und baut jeden Push; Pushes auf den Standard-Branch werden automatisch veröffentlicht.
+
+Einmalige Einrichtung:
+
+1. **GitHub → Settings → Pages → Build and deployment → Source:** „GitHub Actions“.
+2. **Custom domain:** `notes.fredie.io` eintragen und speichern. Sobald die DNS-Prüfung grün ist, **Enforce HTTPS** aktivieren.
+3. **DNS (Cloudflare):** `CNAME notes → friewerts.github.io`, Proxy-Status **DNS only** (graue Wolke). Sonst kann GitHub die Domain nicht prüfen und kein HTTPS-Zertifikat ausstellen.
+
+Die Datei `public/CNAME` legt fest, dass die App unter der Domain-Wurzel (`/`) gebaut wird. Ohne sie baut der Workflow für `https://<benutzer>.github.io/<repo>/`. Für andere Hosts den Pfad per `BASE_PATH` setzen (Standard: `/`).
 
 ## Datenschutz
 
