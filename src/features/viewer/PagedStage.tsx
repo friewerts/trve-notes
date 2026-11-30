@@ -210,7 +210,9 @@ function PagedStageImpl(props: Props) {
       }
     }
     const target = s.page + s.step
-    if (target <= s.count - 1) {
+    // Sliding one page at a time through spreads stops at the last full pair.
+    const lastStart = s.mode === 'double' && s.step === 1 ? Math.max(0, s.count - 2) : s.count - 1
+    if (target <= lastStart) {
       setHalf(false)
       setPage(target)
       cb.current.onTurn()
