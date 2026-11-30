@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   ArrowDownUp,
@@ -186,6 +186,19 @@ export function LibraryPage() {
   const pieces = useLiveQuery(() => db.pieces.toArray(), [])
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  // "/" jumps into the search field (desktop habit).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.target as HTMLElement | null)?.closest('input, textarea, select, dialog')) return
+      e.preventDefault()
+      searchRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [editing, setEditing] = useState<Piece | null>(null)
   const [addToSetlist, setAddToSetlist] = useState<Piece | null>(null)
@@ -325,6 +338,7 @@ export function LibraryPage() {
               <div className="search">
                 <Search className="lead" />
                 <input
+                  ref={searchRef}
                   className="input"
                   type="search"
                   inputMode="search"
