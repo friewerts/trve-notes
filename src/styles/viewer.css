@@ -496,7 +496,7 @@
 }
 
 .zones.forward {
-  grid-template-columns: 25% 0 75%;
+  grid-template-columns: 25% 75%;
 }
 
 .zones > div {

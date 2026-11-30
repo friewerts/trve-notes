@@ -279,7 +279,6 @@ export function ZonesHelp({ tapMode, onClose }: { tapMode: TapMode; onClose: () 
           Menü
         </div>
       )}
-      {forward && <div style={{ display: 'none' }} />}
       <div>
         <ChevronRight />
         Weiter

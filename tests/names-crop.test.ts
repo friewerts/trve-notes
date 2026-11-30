@@ -56,6 +56,37 @@ describe('auto crop', () => {
     expect(box.x1).toBeLessThan(0.95)
   })
 
+  it('trims dark borders around a photographed page', () => {
+    const w = 200
+    const h = 280
+    const data = page(w, h, (set) => {
+      // table surface: 12px dark frame
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < 12 || x >= w - 12 || y < 12 || y >= h - 12) set(x, y)
+      // music
+      for (let y = 60; y <= 180; y += 4) for (let x = 40; x <= 160; x++) set(x, y)
+    })
+    const box = computeCropBox(data, w, h)!
+    expect(box).not.toBeNull()
+    expect(box.x0).toBeGreaterThan(12 / w)
+    expect(box.x1).toBeLessThan((w - 12) / w)
+    expect(box.y0).toBeGreaterThan(0.15)
+    expect(box.y1).toBeLessThan(0.7)
+  })
+
+  it('keeps staff lines that span the page width', () => {
+    const w = 200
+    const h = 280
+    const data = page(w, h, (set) => {
+      for (let y = 20; y <= 260; y += 6) for (let x = 2; x <= 197; x++) set(x, y)
+    })
+    const box = computeCropBox(data, w, h)
+    // nearly everything is content: no crop, but no crash and no bogus border trimming
+    if (box) {
+      expect(box.y0).toBeLessThan(0.1)
+      expect(box.y1).toBeGreaterThan(0.9)
+    }
+  })
+
   it('returns null for blank pages and full pages', () => {
     const blank = page(100, 140, () => {})
     expect(computeCropBox(blank, 100, 140)).toBeNull()
