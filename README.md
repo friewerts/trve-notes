@@ -35,7 +35,7 @@ Eine moderne, minimalistische Web-App (PWA) für Posaunistinnen und Posaunisten:
 **Kostenlose Noten entdecken**
 - Tausende traditionelle Melodien von [thesession.org](https://thesession.org), automatisch in Posaunen-Lage gesetzt: Bassschlüssel, Tenorschlüssel oder Violinschlüssel in B (Brass Band), transponierbar, mit Posaunenklang zum Anhören
 - Generierte Übungen: Naturtonbindungen in allen sieben Zügen, lange Töne, Dur-Tonleitern in allen Tonarten, chromatische Tonleiter
-- Grifftabelle der Zugpositionen
+- Zugtabelle: welche Naturtöne in welchem Zug liegen
 - Geprüfte Links zu legalen PDF-Quellen (IMSLP, Mutopia Project, 8notes) und Klassikern der Posaunenliteratur
 
 **Daten & Sicherung**
