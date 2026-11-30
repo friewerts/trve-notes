@@ -15,6 +15,7 @@ import {
 } from '../../lib/abc'
 import { decodeEntities, getTune, type SessionTune } from '../../lib/thesession'
 import { findExercise } from '../../lib/exercises'
+import { categoryLabel, findSong } from '../../lib/songbook'
 import { importAbcPiece } from '../../lib/importer'
 import { AbcSheet, useAbcPlayer } from '../../components/AbcSheet'
 import { Segmented, Spinner, Stepper } from '../../components/ui'
@@ -44,7 +45,13 @@ function signed(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0'
 }
 
-export default function TunePage({ source, id }: { source: 'session' | 'exercise'; id: string }) {
+type TuneSource = 'session' | 'exercise' | 'song'
+
+const BACK_TAB: Record<TuneSource, string> = { session: 'tunes', exercise: 'exercises', song: 'songs' }
+
+const SONG_GENRE = { weihnachten: 'Weihnachten', volkslied: 'Volkslied', choral: 'Choral' } as const
+
+export default function TunePage({ source, id }: { source: TuneSource; id: string }) {
   const settings = useSettings()
   const { toast } = useFeedback()
   const [data, setData] = useState<TuneData | null>(null)
@@ -62,6 +69,28 @@ export default function TunePage({ source, id }: { source: 'session' | 'exercise
   // Load the tune / exercise.
   useEffect(() => {
     const controller = new AbortController()
+    if (source === 'song') {
+      const song = findSong(id)
+      if (!song) {
+        setError('Dieses Lied gibt es nicht.')
+        return
+      }
+      setTempo(song.tempo)
+      setTranspose(song.shift)
+      setData({
+        title: song.title,
+        subtitle: categoryLabel(song.category),
+        description: song.text ? `Melodie: ${song.melody} · Text: ${song.text}` : `Melodie: ${song.melody}`,
+        variants: [{ label: 'Melodie', build: async () => song.abc }],
+        genre: SONG_GENRE[song.category],
+        tags: [SONG_GENRE[song.category]],
+        license: 'Gemeinfrei (Public Domain)',
+        composer: song.melody.replace(/\s*\(.*\)$/, ''),
+        tempo: song.tempo,
+        autoOctave: true,
+      })
+      return
+    }
     if (source === 'exercise') {
       const ex = findExercise(id)
       if (!ex) {
@@ -179,7 +208,7 @@ export default function TunePage({ source, id }: { source: 'session' | 'exercise
   return (
     <div className="tune-page">
       <div>
-        <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: -12 }} onClick={() => goBack(`/discover?tab=${source === 'exercise' ? 'exercises' : 'tunes'}`)}>
+        <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: -12 }} onClick={() => goBack(`/discover?tab=${BACK_TAB[source]}`)}>
           <ChevronLeft /> Entdecken
         </button>
       </div>
@@ -220,7 +249,7 @@ export default function TunePage({ source, id }: { source: 'session' | 'exercise
             />
             <Stepper
               label="Transponieren"
-              value={`Ton ${signed(transpose)}`}
+              value={source === 'exercise' || !keyLabel ? `Ton ${signed(transpose)}` : keyLabel}
               onDec={() => setTranspose((t) => Math.max(-11, t - 1))}
               onInc={() => setTranspose((t) => Math.min(11, t + 1))}
             />

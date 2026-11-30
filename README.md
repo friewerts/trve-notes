@@ -33,6 +33,7 @@ Eine moderne, minimalistische Web-App (PWA) für Posaunistinnen und Posaunisten:
 - Beim Spielen geht es nach der letzten Seite direkt mit dem nächsten Stück weiter
 
 **Kostenlose Noten entdecken**
+- Liederbuch mit 36 gemeinfreien deutschen Liedern – Advent & Weihnachten (Stille Nacht, O du fröhliche, Tochter Zion, Macht hoch die Tür …), Volks- & Kinderlieder (Der Mond ist aufgegangen, Kein schöner Land, Die Gedanken sind frei …) und Choräle. Für Posaune gesetzt, in bläserfreundlichen Tonarten, offline verfügbar
 - Tausende traditionelle Melodien von [thesession.org](https://thesession.org), automatisch in Posaunen-Lage gesetzt: Bassschlüssel, Tenorschlüssel oder Violinschlüssel in B (Brass Band), transponierbar, mit Posaunenklang zum Anhören
 - Generierte Übungen: Naturtonbindungen in allen sieben Zügen, lange Töne, Dur-Tonleitern in allen Tonarten, chromatische Tonleiter
 - Zugtabelle: welche Naturtöne in welchem Zug liegen
@@ -79,12 +80,12 @@ Projektstruktur:
 
 ```
 src/
-  lib/          Datenbank, Import, PDF/Bild-Rendering, Zuschnitt, ABC-Notensatz, Übungen, Backup
+  lib/          Datenbank, Import, PDF/Bild-Rendering, Zuschnitt, ABC-Notensatz, Liederbuch, Übungen, Backup
   features/
     library/    Bibliothek, Import, Bearbeiten
     viewer/     Notenansicht, Gesten, Metronom, Lesezeichen
     setlists/   Setlists
-    discover/   Kostenlose Melodien, Übungen, PDF-Quellen
+    discover/   Liederbuch, Folk-Melodien, Übungen, PDF-Quellen
     settings/   Einstellungen und Sicherung
   sw.ts         Service Worker (Offline, Share Target)
 tests/          Unit-Tests

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Dumbbell, FileDown, Info, Link2, Music, Search, WifiOff, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, Church, Dumbbell, FileDown, Info, Link2, Music, Search, Sparkles, WifiOff, X } from 'lucide-react'
 import { navigate, href } from '../../lib/router'
 import { useDebounced, useOnline } from '../../lib/hooks'
 import { Segmented, Spinner } from '../../components/ui'
@@ -7,12 +7,16 @@ import { useFeedback } from '../../components/feedback'
 import { decodeEntities, searchTunes, TUNE_TYPES, type SessionTuneSummary } from '../../lib/thesession'
 import { tuneTypeLabel, germanPitchName } from '../../lib/abc'
 import { EXERCISES, slidePositionChart } from '../../lib/exercises'
+import { SONG_CATEGORIES, SONGS, type Song, type SongCategory } from '../../lib/songbook'
+import { searchKey } from '../../lib/names'
 import { useImport } from '../library/ImportProvider'
 
-type Tab = 'tunes' | 'exercises' | 'sources'
+type Tab = 'songs' | 'tunes' | 'exercises' | 'sources'
+
+const TABS: Tab[] = ['songs', 'tunes', 'exercises', 'sources']
 
 export default function DiscoverPage({ tab }: { tab?: string }) {
-  const active: Tab = tab === 'exercises' || tab === 'sources' ? tab : 'tunes'
+  const active: Tab = TABS.includes(tab as Tab) ? (tab as Tab) : 'songs'
   return (
     <>
       <header className="page-head">
@@ -27,15 +31,134 @@ export default function DiscoverPage({ tab }: { tab?: string }) {
         value={active}
         onChange={(t) => navigate(`/discover?tab=${t}`, { replace: true })}
         options={[
-          { value: 'tunes', label: 'Melodien' },
+          { value: 'songs', label: 'Lieder' },
+          { value: 'tunes', label: 'Folk' },
           { value: 'exercises', label: 'Übungen' },
           { value: 'sources', label: 'PDF-Quellen' },
         ]}
       />
+      {active === 'songs' && <SongsTab />}
       {active === 'tunes' && <TunesTab />}
       {active === 'exercises' && <ExercisesTab />}
       {active === 'sources' && <SourcesTab />}
     </>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
+const songState = { query: '', category: '' as SongCategory | '' }
+
+const CATEGORY_ICON: Record<SongCategory, typeof Music> = {
+  weihnachten: Sparkles,
+  volkslied: Music,
+  choral: Church,
+}
+
+function SongRow({ song }: { song: Song }) {
+  const Icon = CATEGORY_ICON[song.category]
+  return (
+    <a className="tune-row" href={href(`/discover/song/${song.id}`)}>
+      <span className="tune-icon">
+        <Icon />
+      </span>
+      <span className="row-main">
+        <span className="row-title">{song.title}</span>
+        <span className="row-sub">{song.melody}</span>
+      </span>
+      <ArrowUpRight size={18} color="var(--text-3)" />
+    </a>
+  )
+}
+
+function SongsTab() {
+  const [query, setQuery] = useState(songState.query)
+  const [category, setCategory] = useState<SongCategory | ''>(songState.category)
+
+  useEffect(() => {
+    songState.query = query
+    songState.category = category
+  }, [query, category])
+
+  const visible = useMemo(() => {
+    const words = searchKey(query).split(' ').filter(Boolean)
+    return SONGS.filter((s) => {
+      if (category && s.category !== category) return false
+      if (!words.length) return true
+      const text = searchKey(`${s.title} ${s.melody} ${s.text ?? ''}`)
+      return words.every((w) => text.includes(w))
+    }).sort((a, b) => a.title.localeCompare(b.title, 'de'))
+  }, [query, category])
+
+  const grouped = !query.trim() && !category
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div className="search">
+        <Search className="lead" />
+        <input
+          className="input"
+          type="search"
+          enterKeyHint="search"
+          placeholder="Lied suchen, z. B. Stille Nacht …"
+          aria-label="Lied suchen"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {query && (
+          <button type="button" className="icon-btn clear" aria-label="Suche leeren" onClick={() => setQuery('')}>
+            <X />
+          </button>
+        )}
+      </div>
+      <div className="chips" role="group" aria-label="Liedart">
+        <button type="button" className="chip" aria-pressed={category === ''} onClick={() => setCategory('')}>
+          Alle
+        </button>
+        {SONG_CATEGORIES.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            className="chip"
+            aria-pressed={category === c.value}
+            onClick={() => setCategory(category === c.value ? '' : c.value)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {grouped ? (
+        SONG_CATEGORIES.map((c) => (
+          <section key={c.value} aria-label={c.label}>
+            <h2 className="section-title" style={{ margin: '8px 0 6px' }}>
+              {c.label}
+            </h2>
+            <div className="tune-list">
+              {visible
+                .filter((s) => s.category === c.value)
+                .map((s) => (
+                  <SongRow key={s.id} song={s} />
+                ))}
+            </div>
+          </section>
+        ))
+      ) : visible.length > 0 ? (
+        <div className="tune-list">
+          {visible.map((s) => (
+            <SongRow key={s.id} song={s} />
+          ))}
+        </div>
+      ) : (
+        <p className="hint">Kein Lied gefunden.</p>
+      )}
+
+      <p className="hint" style={{ marginTop: 8 }}>
+        Alle Melodien sind gemeinfrei, für trve notes neu gesetzt und mit den Notenbeispielen der deutschen Wikipedia abgeglichen.
+        Sie erscheinen in einer bläserfreundlichen Tonart im Bassschlüssel – Tonart, Schlüssel und Oktave kannst du ändern. Funktioniert auch
+        offline.
+      </p>
+    </div>
   )
 }
 

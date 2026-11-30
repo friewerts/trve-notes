@@ -80,6 +80,8 @@ function Routes() {
           <TunePage key={third} source="session" id={third} />
         ) : second === 'exercise' && third ? (
           <TunePage key={third} source="exercise" id={third} />
+        ) : second === 'song' && third ? (
+          <TunePage key={third} source="song" id={third} />
         ) : (
           <DiscoverPage tab={route.query.get('tab') ?? undefined} />
         )
